@@ -1,0 +1,31 @@
+# 真实 API key / 本地凭据 —— 绝不入库
+config/llm.json
+Other.txt
+
+# 角色设定数据与真实会话（角色私人线不公开）
+characters/
+worlds/
+sessions/
+logs/
+
+# 隔离核验 dump：含角色私人线全文（告白/H 场景等），不公开
+docs/隔离核验/
+docs/状态层核验/
+docs/记忆系统核验/
+docs/隔离核验报告.md
+docs/隔离修复报告.md
+
+# 本地工具数据 / 会话记忆
+.zcode/
+.workbuddy/
+
+# 依赖与构建产物
+node_modules/
+app/dist/
+app/src-tauri/target/
+app/src-tauri/server-bundle/
+app/src-tauri/gen/
+
+# 操作系统杂项
+Thumbs.db
+.DS_Store

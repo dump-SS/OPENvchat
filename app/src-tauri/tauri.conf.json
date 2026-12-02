@@ -1,0 +1,48 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "灯花",
+  "version": "0.1.0",
+  "identifier": "com.dreamchat.app",
+  "build": {
+    "beforeDevCommand": "npm run start",
+    "devUrl": "http://localhost:8787",
+    "beforeBuildCommand": "npm run build:ui && npm run server:bundle",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "灯花",
+        "width": 1000,
+        "height": 700,
+        "minWidth": 720,
+        "minHeight": 500,
+        "decorations": false,
+        "transparent": true,
+        "windowEffects": {
+          "effects": [
+            "acrylic"
+          ],
+          "state": "active"
+        },
+        "url": "http://127.0.0.1:8787/"
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis"
+    ],
+    "resources": [
+      "server-bundle/**/*"
+    ],
+    "icon": [
+      "icons/icon.ico"
+    ]
+  },
+  "mainBinaryName": "灯花"
+}
