@@ -1,0 +1,5 @@
+# 显式声明本角色读取的文件。不在列表里的一律不加载——隔离靠这个文件，不靠约定。
+world: 日和山
+reads:
+  private: [SOUL.md, IDENTITY.md, 此刻.md, 关系.md, 日常.md, MEMORY.md, 故事线.md, 状态.json, 未读.md, 待回.md]
+  world: [空间_共通.md, 日本用语.md, 生活名词.md, 原作线_共通.md]

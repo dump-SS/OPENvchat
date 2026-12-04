@@ -11,5 +11,5 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["runtime/**/*.ts", "server/**/*.ts", "ui/**/*.ts", "ui/**/*.tsx", "vite.config.ts"]
+  "include": ["runtime/**/*.ts", "server/**/*.ts", "ui/**/*.ts", "ui/**/*.tsx", "tests/**/*.ts", "vite.config.ts"]
 }

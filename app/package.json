@@ -10,6 +10,7 @@
     "build:ui": "vite build",
     "start": "tsx server/index.ts",
     "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts",
     "server:bundle": "node scripts/bundle-server.mjs",
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build"
