@@ -32,6 +32,14 @@ export interface TierParams {
   dailyCap: number; // 每日主动上限
 }
 
+// 用户撤回的记录：只留元信息，**不留原文**。
+// 技术设计 4.9：用户撤回的消息原文只有用户，生成任何角色上下文时硬过滤。
+export interface RecalledRecord {
+  ts: number; // 撤回时间
+  messageId: string; // 被撤回的消息 id
+  length: number; // 原文字数（只用于"她记得大概多长"，不含内容）
+}
+
 export interface CharacterRuntimeState {
   moodDelta: number; // -2..+2，每天向 0 回归 1
   lastInteraction: number; // 上次双向交互时间
@@ -41,7 +49,7 @@ export interface CharacterRuntimeState {
   proactiveCountToday: number;
   lastRunEnd: number; // 上次应用运行截止
   highPressure: boolean; // 高压时段（考试周等）
-  recalledByUser: string[]; // 用户撤回的消息内容（进她上下文用）
+  recalledByUser: RecalledRecord[]; // 用户撤回记录（不含原文）
   rolledWindows?: string[]; // 今天已掷过的主动窗口 key（dateStr#minutes）
   pendingUserFlag?: boolean; // 重启恢复：有用户消息待回
   pendingDueMs?: number; // 重启恢复：待回队列预定时间

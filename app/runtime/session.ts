@@ -16,6 +16,30 @@ export function appendMessage(sessionDir: string, msg: ChatMessage): void {
   fs.appendFileSync(dayFile(sessionDir, msg.ts), JSON.stringify(msg) + "\n", "utf-8");
 }
 
+/**
+ * 从会话文件里物理删除一条消息（用户撤回时用）。
+ * 只删不存——撤回的原文不能留在磁盘上，否则重启后 loadRecent 会把它读回来，
+ * 重新进入她的上下文（技术设计 4.9）。
+ * 原子写：先写 .tmp 再 rename，避免中途崩溃留下半个文件。
+ */
+export function removeMessage(sessionDir: string, id: string, ts: number): boolean {
+  const file = dayFile(sessionDir, ts);
+  if (!fs.existsSync(file)) return false;
+  const lines = fs.readFileSync(file, "utf-8").split("\n").filter((l) => l.trim());
+  const kept = lines.filter((l) => {
+    try {
+      return (JSON.parse(l) as ChatMessage).id !== id;
+    } catch {
+      return true; // 坏行原样保留，不顺手删
+    }
+  });
+  if (kept.length === lines.length) return false;
+  const tmp = `${file}.tmp`;
+  fs.writeFileSync(tmp, kept.join("\n") + "\n", "utf-8");
+  fs.renameSync(tmp, file);
+  return true;
+}
+
 // 加载最近 limit 条（跨天文件按时间倒序拼）
 export function loadRecent(sessionDir: string, limit = 200): ChatMessage[] {
   if (!fs.existsSync(sessionDir)) return [];

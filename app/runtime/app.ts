@@ -21,7 +21,7 @@ import { decide } from "./scheduler.ts";
 import { clean } from "./cleaner.ts";
 import { chatReply, callRaw } from "./llm.ts";
 import { assemblePrompt, moodHintOf } from "./prompt.ts";
-import { appendMessage, loadRecent, toLlmHistory } from "./session.ts";
+import { appendMessage, loadRecent, removeMessage, toLlmHistory } from "./session.ts";
 import { extractMemory, appendMemories, getExistingBullets } from "./memory.ts";
 import { runCatchup } from "./catchup.ts";
 import { maybeGenerateMoment, loadMoments } from "./moments.ts";
@@ -261,15 +261,19 @@ export class App {
   }
 
   // 用户撤回（6.6）：撤回事件进她上下文，她有几率问"撤什么了"
+  // 技术设计 4.9：原文只有用户能看——不进 prompt、不进状态、不留在会话文件里。
   async onUserRecall(charId: string, messageId: string): Promise<boolean> {
     const rt = this.chars.get(charId);
     if (!rt) return false;
     const idx = rt.messages.findIndex((m) => m.id === messageId && m.role === "user");
     if (idx < 0) return false;
-    const original = rt.messages[idx].text;
+    const removed = rt.messages[idx];
+    const originalLength = removed.text.length;
     rt.messages.splice(idx, 1);
+    // 磁盘上也要删干净，否则重启后 loadRecent 会把原文读回她的上下文
+    removeMessage(charPaths(this.root, charId).sessionDir, messageId, removed.ts);
     this.push({ type: "recall", charId, messageId });
-    // 写一个撤回占位进 session（她的上下文里有这个事件）
+    // 写一个撤回占位进 session（她的上下文里有这个事件，但不含内容）
     const hint: ChatMessage = {
       id: `m-${Date.now().toString(36)}`,
       charId,
@@ -280,13 +284,17 @@ export class App {
     };
     rt.messages.push(hint);
     appendMessage(charPaths(this.root, charId).sessionDir, hint);
-    rt.state.recalledByUser.push(original);
+    rt.state.recalledByUser.push({ ts: Date.now(), messageId, length: originalLength });
     saveState(this.root, charId, rt.state);
-    // 30% 她问一句（受状态影响：忙就不问）
+    // 30% 她问一句（受状态影响：忙就不问）。她不知道内容，所以"撤什么了"是真问。
     const now = herNow(rt.def.timezone);
     const p = presence(now, weekendWorkFor(rt.def.id));
     if (p === "free" && Math.random() < 0.3 && isConfigured(this.cfg)) {
-      await this.generateReply(rt, undefined, `他刚撤回了一条消息，原内容是「${original}」。你有三成几率问一句"撤什么了"，或者装没看见。装没看见就输出：（不说话）`);
+      await this.generateReply(
+        rt,
+        undefined,
+        "他刚撤回了一条消息。你没看见内容。可以问一句「撤什么了」，也可以当没发生。当没发生就输出：（不说话）",
+      );
     }
     return true;
   }
