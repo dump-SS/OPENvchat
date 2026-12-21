@@ -2,28 +2,19 @@
 config/llm.json
 Other.txt
 
-# —— 角色私人线全文（方案 B：设定入库，这两份不入库）——
-# 诗梦的告白 / 性私语 / H 场景原文都在这里。
-# 要改成方案 A（全量入库），删掉下面两行即可 —— 注意 git 历史不可撤销。
-characters/诗梦/故事线.md
-worlds/日和山/原作线.md
-
-# —— 角色运行时文件（每人本地不同，应用会自动生成）——
+# —— 角色运行时文件（每人本地不同，应用首次保存时自动生成）——
 characters/*/状态.json
 characters/*/未读.md
 characters/*/待回.md
-characters/*/summary.md
 
 # —— 真实会话与日志 ——
 sessions/
 logs/
 
-# —— 隔离核验 dump（含私人线全文）——
+# —— 核验 dump：可重跑的产物，不入库（需要时用 scripts/dump-prompt.ts 重新生成）——
 docs/隔离核验/
 docs/状态层核验/
 docs/记忆系统核验/
-docs/隔离核验报告.md
-docs/隔离修复报告.md
 
 # —— 本地工具数据 ——
 .zcode/
@@ -32,7 +23,6 @@ docs/隔离修复报告.md
 # —— 依赖与构建产物 ——
 node_modules/
 app/dist/
-dist/
 app/src-tauri/target/
 app/src-tauri/server-bundle/
 app/src-tauri/gen/

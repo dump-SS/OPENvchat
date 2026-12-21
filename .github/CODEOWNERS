@@ -1,0 +1,14 @@
+# 契约与装配热点：只有架构 owner 能改。
+# 配合分支保护里的 "Require review from Code Owners" 才会真正生效。
+
+/app/runtime/types.ts    @dump-SS
+/app/runtime/app.ts      @dump-SS
+/app/runtime/prompt.ts   @dump-SS
+/app/runtime/store.ts    @dump-SS
+
+# 文档与角色数据：改动需要 owner 过目
+/docs/                   @dump-SS
+/characters/             @dump-SS
+/worlds/                 @dump-SS
+
+# 其余（runtime 各模块、server、ui、tests、scripts）不设 owner，谁认领谁改
