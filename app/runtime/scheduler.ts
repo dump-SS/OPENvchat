@@ -97,18 +97,19 @@ export function decide(input: SchedulerInput): Decision {
   chance *= 1 + state.moodDelta * 0.1;
   chance = Math.min(chance, 0.9);
 
-  // 可连续沉默天数：超了就在下一个窗口强制说话（关系信号，不是故障）
-  const daysSince = state.lastProactiveDay ? daysBetween(state.lastProactiveDay, now.dateStr) : 99;
-  const force = daysSince > params.maxSilentDays;
+  // 可连续沉默天数：以最近一次双向交互为基准，超了才在下一个窗口强制说话。
+  // 她六小时内刚说过话时不再强制，避免刚聊完又主动冒出来。
+  const daysSince = state.lastInteraction > 0
+    ? Math.floor((input.now.ms - state.lastInteraction) / 86_400_000)
+    : 99;
+  const recentlySpoke = state.lastAssistantMessage > 0
+    && input.now.ms - state.lastAssistantMessage < 6 * 3_600_000;
+  const force = !recentlySpoke && daysSince > params.maxSilentDays;
 
   if (force || rnd() < chance) {
     return { action: "speak", reason: force ? `已沉默${daysSince}天，档位${tier}不允许` : `${win.label}窗口主动`, kind: daysSince >= 2 ? "topicFollowup" : "proactive" };
   }
   return { action: "silence", reason: `${win.label}窗口没掷中` };
-}
-
-function daysBetween(a: string, b: string): number {
-  return Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
 }
 
 export { TIER_PARAMS };
