@@ -1,6 +1,6 @@
 // Presence：在场状态机（GOAL 6.2 阶段2）。
 // 依据：日程.md 的每周固定节奏 + 学期事件表。作息编码在代码里（数据文件是给她看的散文，不解析），
-// 与日程.md 对齐；高压周（考试周/文化祭）从学期表推。偏差记简报。
+// 与日程.md 对齐；学期特殊周从 worlds/<world>/world.yaml 读取（T-002），代码不再硬编码学期表。
 
 import fs from "node:fs";
 import path from "node:path";
@@ -8,17 +8,90 @@ import { resolveRoot } from "./paths.ts";
 import type { HerNow } from "./clock.ts";
 import type { PresenceState } from "./types.ts";
 
-// 学期高压/特殊时段（来自 日程.md 事件表，2026 秋学期）
-const SPECIAL_WEEKS: { start: string; end: string; kind: "prep" | "festival" | "exam" | "break" }[] = [
-  { start: "2026-11-02", end: "2026-11-06", kind: "prep" }, // 文化祭准备，教室待到 18:00
-  { start: "2026-11-07", end: "2026-11-08", kind: "festival" }, // 文化祭，全天
-  { start: "2026-11-16", end: "2026-11-20", kind: "exam" }, // 期中考试
-  { start: "2026-12-07", end: "2026-12-11", kind: "exam" }, // 期末考
-  { start: "2026-12-24", end: "2027-01-06", kind: "break" }, // 冬假
-];
+export type SpecialWeekKind = "prep" | "festival" | "exam" | "break";
 
-export function specialKind(dateStr: string): "prep" | "festival" | "exam" | "break" | null {
-  for (const w of SPECIAL_WEEKS) {
+export interface SpecialWeek {
+  start: string; // yyyy-mm-dd
+  end: string; // yyyy-mm-dd
+  kind: SpecialWeekKind;
+}
+
+const SPECIAL_KINDS = new Set<string>(["prep", "festival", "exam", "break"]);
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+// 按 world.yaml 绝对路径缓存解析结果（null 也缓存：缺失/写坏不抛异常、不反复读盘）
+const weekCache = new Map<string, SpecialWeek[] | null>();
+
+function firstWorldYaml(root: string): string | null {
+  const dir = path.join(root, "worlds");
+  try {
+    const names = fs.readdirSync(dir).filter((d) => fs.statSync(path.join(dir, d)).isDirectory());
+    if (names.length === 0) return null;
+    return path.join(dir, names[0], "world.yaml");
+  } catch {
+    return null;
+  }
+}
+
+/** 极简 YAML 子集：只认 specialWeeks 下的 `- { start: "...", end: "...", kind: ... }`。格式不对返回 null。 */
+export function parseWorldYaml(text: string): SpecialWeek[] | null {
+  const lines = text.split(/\r?\n/);
+  const idx = lines.findIndex((l) => /^specialWeeks:\s*(#.*)?$/.test(l));
+  if (idx < 0) return null;
+  const weeks: SpecialWeek[] = [];
+  for (let i = idx + 1; i < lines.length; i++) {
+    const line = lines[i];
+    if (line.trim() === "" || /^\s*#/.test(line)) continue;
+    const open = line.indexOf("{");
+    const close = line.lastIndexOf("}");
+    if (!/^\s+-\s+\{/.test(line) || close < open || open < 0) return null;
+    const body = line.slice(open + 1, close);
+    const get = (key: string): string | undefined => {
+      const m = body.match(new RegExp(`\\b${key}\\s*:\\s*(?:"([^"]*)"|'([^']*)'|([^,\\s}]+))`));
+      return m ? (m[1] ?? m[2] ?? m[3]) : undefined;
+    };
+    const start = get("start");
+    const end = get("end");
+    const kind = get("kind");
+    if (!start || !end || !kind || !SPECIAL_KINDS.has(kind)) return null;
+    if (!ISO_DATE.test(start) || !ISO_DATE.test(end)) return null;
+    if (Number.isNaN(Date.parse(`${start}T00:00:00Z`)) || Number.isNaN(Date.parse(`${end}T00:00:00Z`))) return null;
+    if (start > end) return null;
+    weeks.push({ start, end, kind: kind as SpecialWeekKind });
+  }
+  return weeks.length > 0 ? weeks : null;
+}
+
+function loadWeeks(): SpecialWeek[] | null {
+  const file = firstWorldYaml(resolveRoot());
+  if (!file) return null;
+  if (weekCache.has(file)) return weekCache.get(file) ?? null;
+  let weeks: SpecialWeek[] | null = null;
+  try {
+    weeks = parseWorldYaml(fs.readFileSync(file, "utf-8"));
+  } catch {
+    weeks = null;
+  }
+  weekCache.set(file, weeks);
+  return weeks;
+}
+
+// 学期配置覆盖的时间跨度：超出跨度 = 没有学期数据，不再假装在上课
+function inTermSpan(dateStr: string, weeks: SpecialWeek[] | null): boolean {
+  if (!weeks || weeks.length === 0) return false;
+  let min = weeks[0].start;
+  let max = weeks[0].end;
+  for (const w of weeks) {
+    if (w.start < min) min = w.start;
+    if (w.end > max) max = w.end;
+  }
+  return dateStr >= min && dateStr <= max;
+}
+
+export function specialKind(dateStr: string, weeks?: SpecialWeek[]): SpecialWeekKind | null {
+  const list = weeks ?? loadWeeks();
+  if (!list) return null;
+  for (const w of list) {
     if (dateStr >= w.start && dateStr <= w.end) return w.kind;
   }
   return null;
@@ -71,9 +144,12 @@ export function presence(now: HerNow, weekendWork = true): PresenceState {
   }
 
   // 平日（含 prep/exam 周：放学更晚）
-  const schoolEnd = special === "prep" ? 18 * 60 : special === "exam" ? 16 * 60 : 15 * 60 + 20;
-  const schoolStart = 8 * 60 + 10;
-  if (m >= schoolStart && m < schoolEnd) return "class";
+  // 学期表只覆盖配置跨度内的日期；跨度外/配置缺失时回退成「只按星期几」，不再假装在上课
+  if (inTermSpan(now.dateStr, loadWeeks())) {
+    const schoolEnd = special === "prep" ? 18 * 60 : special === "exam" ? 16 * 60 : 15 * 60 + 20;
+    const schoolStart = 8 * 60 + 10;
+    if (m >= schoolStart && m < schoolEnd) return "class";
+  }
   // 放学后到打工（打工日周中不会有，简化）
   return "free";
 }
