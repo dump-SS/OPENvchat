@@ -201,6 +201,10 @@ export function todayPlan(now: HerNow, weekendWork: boolean): DayPlan {
       today = '今天周末，没课也没打工。';
       nowLine = '在寮。';
     }
+  } else if (!inTermSpan(now.dateStr, loadWeeks())) {
+    // 学期配置跨度外：与 presence() 的 free 保持一致，不声称在上课
+    today = '今天没课，也没打工。';
+    nowLine = '在寮。';
   } else {
     const wed = wd === 3;
     today = (wed ? '今天上课，下午三点就放了。' : '今天在学校上课，没打工。') + (wd === 1 ? '轮到我值日。' : '');
