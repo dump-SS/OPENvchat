@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { tmpRoot } from "./helpers.ts";
 import { herNow, TZ_HER } from "../runtime/clock.ts";
-import { isHighPressure, presence, specialKind, type SpecialWeek } from "../runtime/presence.ts";
+import { isHighPressure, presence, specialKind, todayPlan, type SpecialWeek } from "../runtime/presence.ts";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "..", "..");
 const WORLD_YAML = path.join(REPO_ROOT, "worlds", "日和山", "world.yaml");
@@ -84,4 +84,36 @@ test("T-002 显式传 weeks 时不读磁盘", () => {
     assert.equal(specialKind("2026-11-18", weeks), null);
     assert.equal(specialKind("2026-11-17", []), null);
   }, (root) => writeWorldYaml(root, "这不是 yaml"));
+});
+
+test("T-003 学期跨度外：presence=free 时 todayPlan 不再声称上课", () => {
+  withTempRoot(() => {
+    // 周二，跨度外
+    const plan = todayPlan(at("2027-06-15", 10), true);
+    assert.equal(presence(at("2027-06-15", 10), true), "free");
+    assert.ok(!plan.nowLine.includes("上课"), `nowLine 不应含上课：${plan.nowLine}`);
+    assert.ok(!plan.todayLine.includes("上课"), `todayLine 不应含上课：${plan.todayLine}`);
+    assert.ok(plan.todayLine.includes("没课"));
+    // 周日，跨度外
+    const sun = todayPlan(at("2027-06-20", 10), true);
+    assert.ok(!sun.nowLine.includes("上课"), `nowLine 不应含上课：${sun.nowLine}`);
+    assert.ok(!sun.todayLine.includes("上课"), `todayLine 不应含上课：${sun.todayLine}`);
+  }, copyRepoYaml);
+});
+
+test("T-003 跨度内平日与特殊周文案保持原样", () => {
+  withTempRoot(() => {
+    const cls = todayPlan(at("2026-11-10", 10), true);
+    assert.equal(presence(at("2026-11-10", 10), true), "class");
+    assert.equal(cls.nowLine, "在学校上课。");
+    assert.equal(cls.todayLine, "今天在学校上课，没打工。");
+
+    const exam = todayPlan(at("2026-11-17", 10), true);
+    assert.equal(exam.todayLine, "考试周，今天有考试。");
+    assert.equal(exam.nowLine, "在学校考试。");
+
+    const brk = todayPlan(at("2026-12-28", 10), true);
+    assert.equal(brk.todayLine, "今天是假期，没课也没打工。");
+    assert.equal(brk.nowLine, "在寮。");
+  }, copyRepoYaml);
 });
